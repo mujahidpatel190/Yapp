@@ -1,58 +1,57 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Yapp — Public Realtime Chat App (Version 1 MVP)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A minimal, public web-based chat app built with **PHP Laravel 13**, **Supabase** (Postgres + Auth + Realtime), **Blade**, **Tailwind CSS**, and **Alpine.js** (Composer-only CDN workflow — no Node.js or `npm` required).
 
-## About Laravel
+## Architecture
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+1. **Auth in the browser**: Users sign up and log in using `@supabase/supabase-js`. Supabase returns a JWT access token stored in the browser session.
+2. **Laravel verifies every API call**: The frontend sends `Authorization: Bearer <token>` on every `/api/*` request. `VerifySupabaseToken` verifies the token via `GET {SUPABASE_URL}/auth/v1/user` (cached for 60 seconds per token).
+3. **Laravel writes to Postgres directly**: Laravel connects to Supabase Postgres over SSL (Session pooler, port `5432`) as the database owner — no `service_role` key is used anywhere.
+4. **Row Level Security (RLS)**: Logged-in browsers can only `SELECT` from `profiles`, `rooms`, and `messages`. Direct browser `INSERT`/`UPDATE`/`DELETE` is blocked by Postgres RLS.
+5. **Realtime**: Browsers subscribe to Supabase Realtime `INSERT` events on `public.messages` filtered by `room_id`.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Setup for Teammates (Cloning from GitHub)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+1. Clone the repository and install PHP dependencies:
+   ```bash
+   git clone <your-repo-url>
+   cd Yapp
+   composer install
+   ```
+2. Copy `.env.example` to `.env` and generate an app key:
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+3. Fill in your Supabase **Session pooler** (`port 5432`) database credentials, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` in `.env` (never commit `.env`).
+4. Ensure PHP's `pdo_pgsql` extension is enabled (`php -m`).
+5. Run migrations and seed the `General` room:
+   ```bash
+   php artisan config:clear
+   php artisan migrate
+   php artisan db:seed --class=RoomSeeder
+   ```
+   > **Warning:** Never run `php artisan migrate:fresh` against Supabase. Always use `php artisan migrate` and `php artisan migrate:rollback`.
+6. Start the app:
+   ```bash
+   php artisan serve --host=localhost --port=8000
+   ```
+7. Open `http://localhost:8000`.
 
-## Learning Laravel
+## Version 1 Manual Acceptance Checklist
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
-```
-
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- [ ] **Register, verify, login, logout**: Create an account on `/register`, verify email (if Confirm email is enabled), sign in on `/login`, and click **Log out**.
+- [ ] **Username onboarding**: First login redirects to `/onboarding`. Try an invalid username (`a` or `bad name!`) and a duplicate username to confirm validation works, then pick a valid unique username to enter `/chat`.
+- [ ] **Realtime between two accounts**: Open `http://localhost:8000` in a normal window (Account A) and an Incognito window (Account B). Send messages from each — they appear instantly in both windows without duplicates.
+- [ ] **Message validation**: Try sending whitespace-only (`"   "`) or >500 characters — both are rejected with a friendly inline error.
+- [ ] **Rate limiting**: Send two messages within 1 second — the second shows *"Slow down! You can send 1 message per second."*
+- [ ] **Ban enforcement**: In Supabase Table Editor → `profiles`, set `is_banned = true` on a test user and try sending a message — returns `403` with *"Your account has been banned from sending messages."*
+- [ ] **RLS enforcement**: While logged in on `/chat`, open Browser DevTools (`F12`) → Console and run:
+  ```js
+  await window.supabaseClient.from('messages').insert({ room_id: 1, user_id: '00000000-0000-0000-0000-000000000000', username: 'hacker', text: 'bypass' })
+  ```
+  Confirm Supabase returns a **Row Level Security policy error** (write blocked).
+- [ ] **XSS safety**: Send `<img src=x onerror=alert(1)>` as a message — it displays as harmless plain text, never executes.
+- [ ] **Load older messages**: Send 35+ messages (or refresh with >30 messages), click **Load older messages** at the top, and confirm older messages prepend without jumping your scroll position.
+- [ ] **Mobile layout**: Resize browser to mobile width (`< 768px`) — sidebar collapses behind the top-left menu button.
+- [ ] **No secrets in Git**: Run `git status` and confirm `.env` is ignored and no `service_role` key exists anywhere in the repo.
