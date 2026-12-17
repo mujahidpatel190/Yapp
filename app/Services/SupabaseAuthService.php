@@ -30,6 +30,7 @@ class SupabaseAuthService
         }
 
         $response = Http::timeout(5)
+            ->when(app()->isLocal(), fn ($http) => $http->withoutVerifying())
             ->withHeaders([
                 'Authorization' => 'Bearer '.$token,
                 'apikey' => $anonKey,

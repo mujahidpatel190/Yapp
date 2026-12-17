@@ -15,3 +15,4 @@ Route::get('/verify-email', [AuthPageController::class, 'showVerifyNotice'])->na
 
 Route::get('/onboarding', [ProfileController::class, 'showOnboarding'])->name('profile.onboarding');
 Route::get('/chat', [ChatPageController::class, 'index'])->name('chat.index');
+ 

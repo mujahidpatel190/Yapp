@@ -20,3 +20,4 @@ Route::middleware('supabase.auth')->group(function () {
     Route::get('/rooms/{room}/messages', [MessageController::class, 'index']);
     Route::post('/rooms/{room}/messages', [MessageController::class, 'store']);
 });
+ 
